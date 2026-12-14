@@ -1,4 +1,5 @@
 import cmd
+import socket
 
 from .backend import OVS
 from .commands.show import ShowCommands
@@ -17,10 +18,11 @@ class OVSCLI(
         "Type 'help' or '?' for available commands.\n"
     )
 
-    prompt = "vaio# "
 
     def __init__(self):
         super().__init__()
+        self.hostname = socket.gethostname() or "ovs"
+        self.prompt = f"{self.hostname}# "
 
         self.ovs = OVS()
         self.bridge = None

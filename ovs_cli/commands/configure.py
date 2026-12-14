@@ -13,14 +13,14 @@ class ConfigureCommands:
 
         self.mode = "config"
         self.interface = None
-        self.prompt = "vaio(config)# "
+        self.prompt = f"{self.hostname}(config)# "
 
     def do_end(self, arg):
         """Return to privileged EXEC mode."""
 
         self.mode = "exec"
         self.interface = None
-        self.prompt = "vaio# "
+        self.prompt = f"{self.hostname}# "
 
     def do_exit(self, arg):
         """Exit current configuration mode."""
@@ -28,12 +28,12 @@ class ConfigureCommands:
         if self.mode == "config-if":
             self.mode = "config"
             self.interface = None
-            self.prompt = "vaio(config)# "
+            self.prompt = f"{self.hostname}(config)# "
 
         elif self.mode == "config":
             self.mode = "exec"
             self.interface = None
-            self.prompt = "vaio# "
+            self.prompt = f"{self.hostname}# "
 
         else:
             return True

@@ -34,7 +34,7 @@ class InterfaceCommands:
 
         self.interface = name
         self.mode = "config-if"
-        self.prompt = "vaio(config-if)# "
+        self.prompt = f"{self.hostname}(config-if)# "
 
     def _require_interface(self):
         if self.mode != "config-if" or not self.interface:
