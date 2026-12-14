@@ -129,6 +129,23 @@ class OVS:
             f"{table} record '{record}' not found"
         )
 
+    def _find_bridge_port(self, bridge, port_name):
+        """
+        Find a Port belonging to the specified Bridge.
+
+        Prevents configuration changes to ports belonging
+        to another bridge.
+        """
+        bridge_row = self._find_row("Bridge", bridge)
+
+        for port in bridge_row.ports:
+            if port.name == port_name:
+                return port
+
+        raise RuntimeError(
+            f"Port '{port_name}' does not belong to bridge '{bridge}'"
+        )
+
     def _transaction(self, callback):
         self._refresh()
 
@@ -198,8 +215,9 @@ class OVS:
         except RuntimeError:
             return ""
 
-    def interfaces(self, bridge=None):
-        bridge = bridge or "ovs"
+    def interfaces(self, bridge):
+        if not bridge:
+            raise RuntimeError("No bridge selected")
 
         bridge_row = self._find_row("Bridge", bridge)
         result = []
@@ -283,7 +301,10 @@ class OVS:
 
         return result
 
-    def mac_table(self, bridge="ovs"):
+    def mac_table(self, bridge):
+        if not bridge:
+            raise RuntimeError("No bridge selected")
+
         try:
             result = subprocess.run(
                 ["ovs-appctl", "fdb/show", bridge],
@@ -341,8 +362,15 @@ class OVS:
             f"DB Schema {db_version}"
         )
 
-    def set_description(self, interface, description):
-        row = self._find_row("Interface", interface)
+    def set_description(self, bridge, interface, description):
+        port = self._find_bridge_port(bridge, interface)
+
+        if not port.interfaces:
+            raise RuntimeError(
+                f"Port '{interface}' has no interfaces"
+            )
+
+        row = port.interfaces[0]
 
         external_ids = dict(row.external_ids)
 
@@ -355,8 +383,8 @@ class OVS:
             lambda txn: setattr(row, "external_ids", external_ids)
         )
 
-    def set_access_vlan(self, interface, vlan):
-        port = self._find_row("Port", interface)
+    def set_access_vlan(self, bridge, interface, vlan):
+        port = self._find_bridge_port(bridge, interface)
 
         def update(txn):
             port.tag = [int(vlan)]
@@ -365,8 +393,8 @@ class OVS:
 
         self._transaction(update)
 
-    def set_trunk_vlans(self, interface, vlans=None):
-        port = self._find_row("Port", interface)
+    def set_trunk_vlans(self, bridge, interface, vlans=None):
+        port = self._find_bridge_port(bridge, interface)
 
         def update(txn):
             port.tag = []

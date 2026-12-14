@@ -7,6 +7,10 @@ class InterfaceCommands:
             print("% Enter global configuration mode first.")
             return
 
+        if not self.bridge:
+            print("% No bridge selected. Use 'show bridges' and 'bridge <name>'.")
+            return
+
         name = arg.strip()
 
         if not name:
@@ -25,7 +29,7 @@ class InterfaceCommands:
         )
 
         if selected is None:
-            print(f"% Interface {name} does not exist.")
+            print(f"% Interface {name} does not exist on bridge {self.bridge}.")
             return
 
         if name == self.bridge or selected["type"] == "internal":
@@ -34,7 +38,7 @@ class InterfaceCommands:
 
         self.interface = name
         self.mode = "config-if"
-        self.prompt = f"{self.hostname}(config-if)# "
+        self.update_prompt()
 
     def _require_interface(self):
         if self.mode != "config-if" or not self.interface:
@@ -56,7 +60,7 @@ class InterfaceCommands:
             return
 
         try:
-            self.ovs.set_description(self.interface, description)
+            self.ovs.set_description(self.bridge, self.interface, description)
             print(f"% Description configured on {self.interface}.")
         except RuntimeError as e:
             print(f"% Error: {e}")
@@ -71,7 +75,7 @@ class InterfaceCommands:
 
         try:
             if command == "description":
-                self.ovs.set_description(self.interface, "")
+                self.ovs.set_description(self.bridge, self.interface, "")
                 print(f"% Description removed from {self.interface}.")
                 return
 
@@ -90,18 +94,18 @@ class InterfaceCommands:
 
         try:
             if parts == ["mode", "access"]:
-                self.ovs.set_access_vlan(self.interface, 1)
+                self.ovs.set_access_vlan(self.bridge, self.interface, 1)
                 print(f"% {self.interface} configured as access VLAN 1.")
                 return
 
             if parts == ["mode", "trunk"]:
-                self.ovs.set_trunk_vlans(self.interface)
+                self.ovs.set_trunk_vlans(self.bridge, self.interface)
                 print(f"% {self.interface} configured as trunk.")
                 return
 
             if len(parts) == 3 and parts[:2] == ["access", "vlan"]:
                 vlan = self._parse_vlan(parts[2])
-                self.ovs.set_access_vlan(self.interface, vlan)
+                self.ovs.set_access_vlan(self.bridge, self.interface, vlan)
                 print(f"% Access VLAN {vlan} configured.")
                 return
 
@@ -109,12 +113,12 @@ class InterfaceCommands:
                 value = " ".join(parts[3:])
 
                 if value == "all":
-                    self.ovs.set_trunk_vlans(self.interface)
+                    self.ovs.set_trunk_vlans(self.bridge, self.interface)
                     print("% All VLANs allowed.")
                     return
 
                 vlans = self._parse_vlan_list(value)
-                self.ovs.set_trunk_vlans(self.interface, vlans)
+                self.ovs.set_trunk_vlans(self.bridge, self.interface, vlans)
                 print(f"% Allowed VLANs: {','.join(map(str, vlans))}")
                 return
 

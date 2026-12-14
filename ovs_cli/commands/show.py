@@ -22,7 +22,10 @@ class ShowCommands:
                 "interfaces": self.show_interfaces,
                 "interfaces status": self.show_interfaces,
                 "interfaces description": self.show_descriptions,
+                "vlan": self.show_vlans,
+                "vlans": self.show_vlans,
                 "vlan brief": self.show_vlans,
+                "vlans brief": self.show_vlans,
                 "mac address-table": self.show_mac_table,
                 "running-config": self.show_running_config,
             }
@@ -37,6 +40,13 @@ class ShowCommands:
         except (RuntimeError, ValueError) as e:
             print(f"% Error: {e}")
 
+    def _require_bridge(self):
+        if not self.bridge:
+            print("% No bridge selected.")
+            return False
+
+        return True
+
     def show_version(self):
         print()
         print(self.ovs.version())
@@ -47,8 +57,13 @@ class ShowCommands:
         bridges = self.ovs.bridges()
 
         print()
-        print(f"{'Bridge':<20} {'Fail mode':<16} {'Datapath'}")
-        print("-" * 60)
+        print(
+            f"{'Bridge':<20}"
+            f"{'Fail mode':<16}"
+            f"{'Datapath':<12}"
+            f"{'Selected'}"
+        )
+        print("-" * 75)
 
         for bridge in bridges:
             fail_mode = self.ovs.get_field(
@@ -59,15 +74,21 @@ class ShowCommands:
                 "Bridge", bridge, "datapath_type"
             )
 
+            selected = "*" if bridge == self.bridge else ""
+
             print(
                 f"{bridge:<20}"
                 f"{fail_mode:<16}"
-                f"{datapath or 'system'}"
+                f"{datapath or 'system':<12}"
+                f"{selected}"
             )
 
         print()
 
     def show_interfaces(self):
+        if not self._require_bridge():
+            return
+
         interfaces = self.ovs.interfaces(self.bridge)
 
         print()
@@ -103,6 +124,9 @@ class ShowCommands:
         print()
 
     def show_descriptions(self):
+        if not self._require_bridge():
+            return
+
         interfaces = self.ovs.interfaces(self.bridge)
 
         print()
@@ -118,6 +142,9 @@ class ShowCommands:
         print()
 
     def show_vlans(self):
+        if not self._require_bridge():
+            return
+
         interfaces = self.ovs.interfaces(self.bridge)
         vlans = {}
 
@@ -153,6 +180,9 @@ class ShowCommands:
         print()
 
     def show_mac_table(self):
+        if not self._require_bridge():
+            return
+
         entries = self.ovs.mac_table(self.bridge)
 
         print()
@@ -177,6 +207,9 @@ class ShowCommands:
         print()
 
     def show_running_config(self):
+        if not self._require_bridge():
+            return
+
         interfaces = self.ovs.interfaces(self.bridge)
 
         print()

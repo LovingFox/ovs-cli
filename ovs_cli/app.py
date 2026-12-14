@@ -18,27 +18,69 @@ class OVSCLI(
         "Type 'help' or '?' for available commands.\n"
     )
 
-
     def __init__(self):
         super().__init__()
-        self.hostname = socket.gethostname() or "ovs"
-        self.prompt = f"{self.hostname}# "
 
+        self.hostname = socket.gethostname() or "ovs"
         self.ovs = OVS()
-        self.bridge = None
-        self.mode = "exec"
-        self.interface = None
 
         bridges = self.ovs.bridges()
 
-        if bridges:
-            self.bridge = bridges[0]
+        self.bridge = bridges[0] if bridges else None
+        self.mode = "exec"
+        self.interface = None
+
+        self.update_prompt()
+
+    def update_prompt(self):
+        bridge = self.bridge or "no-bridge"
+
+        modes = {
+            "exec": "",
+            "config": "(config)",
+            "config-if": "(config-if)",
+        }
+
+        mode = modes.get(self.mode, "")
+
+        self.prompt = (
+            f"{self.hostname}[{bridge}]{mode}# "
+        )
 
     def emptyline(self):
         pass
 
     def default(self, line):
         print(f"% Unknown command: {line}")
+
+    def do_bridge(self, arg):
+        """Select an OVS bridge."""
+
+        if self.mode != "exec":
+            print("% Bridge selection is available only in EXEC mode.")
+            return
+
+        name = arg.strip()
+
+        if not name:
+            print("Usage: bridge <name>")
+            return
+
+        bridges = self.ovs.bridges()
+
+        if name not in bridges:
+            print(f"% Bridge {name} does not exist.")
+            return
+
+        if name == self.bridge:
+            print(f"% Already using bridge {name}.")
+            return
+
+        self.bridge = name
+        self.interface = None
+        self.update_prompt()
+
+        print(f"% Selected bridge {name}.")
 
     def do_quit(self, arg):
         """Exit CLI."""

@@ -11,16 +11,20 @@ class ConfigureCommands:
             print("% Already in configuration mode.")
             return
 
+        if not self.bridge:
+            print("% No bridge selected.")
+            return
+
         self.mode = "config"
         self.interface = None
-        self.prompt = f"{self.hostname}(config)# "
+        self.update_prompt()
 
     def do_end(self, arg):
         """Return to privileged EXEC mode."""
 
         self.mode = "exec"
         self.interface = None
-        self.prompt = f"{self.hostname}# "
+        self.update_prompt()
 
     def do_exit(self, arg):
         """Exit current configuration mode."""
@@ -28,12 +32,12 @@ class ConfigureCommands:
         if self.mode == "config-if":
             self.mode = "config"
             self.interface = None
-            self.prompt = f"{self.hostname}(config)# "
+            self.update_prompt()
 
         elif self.mode == "config":
             self.mode = "exec"
             self.interface = None
-            self.prompt = f"{self.hostname}# "
+            self.update_prompt()
 
         else:
             return True
