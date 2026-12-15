@@ -127,6 +127,69 @@ class InterfaceCommands:
         except (RuntimeError, ValueError) as e:
             print(f"% Error: {e}")
 
+    def complete_interface(self, text, line, begidx, endidx):
+        if self.mode != "config" or not self.bridge:
+            return []
+
+        try:
+            interfaces = self.ovs.interfaces(self.bridge)
+        except RuntimeError:
+            return []
+
+        names = [
+            item["name"]
+            for item in interfaces
+            if item["name"] != self.bridge
+            and item["type"] != "internal"
+        ]
+
+        return sorted(
+            name for name in names
+            if name.startswith(text)
+        )
+
+    def complete_switchport(self, text, line, begidx, endidx):
+        if self.mode != "config-if" or not self.bridge:
+            return []
+
+        prefix = line[:begidx].strip().split()
+
+        if prefix not in (
+            ["switchport", "access", "vlan"],
+            ["switchport", "trunk", "allowed", "vlan"],
+        ):
+            return []
+
+        try:
+            interfaces = self.ovs.interfaces(self.bridge)
+        except RuntimeError:
+            return []
+
+        vlans = set()
+
+        for item in interfaces:
+            tag = item["tag"]
+
+            if tag not in ("", "-"):
+                vlans.add(tag)
+
+            trunks = item["trunks"]
+
+            if trunks not in ("", "-"):
+                vlans.update(
+                    vlan.strip()
+                    for vlan in trunks.split(",")
+                    if vlan.strip()
+                )
+
+        return sorted(
+            (
+                vlan for vlan in vlans
+                if vlan.startswith(text)
+            ),
+            key=int,
+        )
+
     @staticmethod
     def _parse_vlan(value):
         try:

@@ -15,9 +15,20 @@ class ShowCommands:
 
             command = " ".join(args)
 
+            if args[0] == "bridge":
+                if len(args) != 2:
+                    print("Usage: show bridge <name>")
+                    return
+
+                self.show_bridge(args[1])
+                return
+
+            if len(args) == 3 and args[:2] == ["mac", "address-table"]:
+                self.show_mac_table(args[2])
+                return
+
             commands = {
                 "version": self.show_version,
-                "bridge": self.show_bridges,
                 "bridges": self.show_bridges,
                 "interfaces": self.show_interfaces,
                 "interfaces status": self.show_interfaces,
@@ -51,6 +62,43 @@ class ShowCommands:
         print()
         print(self.ovs.version())
         print(f"Bridge: {self.bridge or 'none'}")
+        print()
+
+    def show_bridge(self, name):
+        bridges = self.ovs.bridges()
+
+        if name not in bridges:
+            print(f"% Bridge {name} does not exist.")
+            return
+
+        fail_mode = self.ovs.get_field(
+            "Bridge", name, "fail_mode"
+        )
+
+        datapath = self.ovs.get_field(
+            "Bridge", name, "datapath_type"
+        )
+
+        interfaces = self.ovs.interfaces(name)
+
+        print()
+        print(f"Bridge:       {name}")
+        print(f"Fail mode:    {fail_mode or 'default'}")
+        print(f"Datapath:     {datapath or 'system'}")
+        print(f"Selected:     {'yes' if name == self.bridge else 'no'}")
+
+        print()
+        print(f"{'Port':<24}{'Type':<14}{'OFPort':<10}{'VLAN':<10}")
+        print("-" * 58)
+
+        for item in interfaces:
+            print(
+                f"{item['name']:<24}"
+                f"{item['type']:<14}"
+                f"{item['ofport']:<10}"
+                f"{item['vlan']}"
+            )
+
         print()
 
     def show_bridges(self):
@@ -179,11 +227,21 @@ class ShowCommands:
 
         print()
 
-    def show_mac_table(self):
+    def show_mac_table(self, mac=None):
         if not self._require_bridge():
             return
 
         entries = self.ovs.mac_table(self.bridge)
+
+        if mac:
+            entries = [
+                item for item in entries
+                if item["mac"] == mac.lower()
+            ]
+
+            if not entries:
+                print(f"% MAC address {mac} not found.")
+                return
 
         print()
         print(

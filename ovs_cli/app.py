@@ -1,4 +1,5 @@
 import cmd
+import readline
 import socket
 
 from .backend import OVS
@@ -20,6 +21,10 @@ class OVSCLI(
 
     def __init__(self):
         super().__init__()
+
+        readline.set_completer_delims(
+            " \t\n`!@#$%^&*()=+[{]}\\|;'\",<>/?"
+        )
 
         self.hostname = socket.gethostname() or "ovs"
         self.ovs = OVS()
@@ -52,6 +57,97 @@ class OVSCLI(
 
     def default(self, line):
         print(f"% Unknown command: {line}")
+
+    @staticmethod
+    def _complete_prefix(text, candidates):
+        matches = sorted({
+            item for item in candidates
+            if item.startswith(text)
+        })
+
+        return matches
+
+    def completenames(self, text, *ignored):
+        commands = super().completenames(text, *ignored)
+
+        return self._complete_prefix(text, commands)
+
+    def complete_bridge(self, text, line, begidx, endidx):
+        if self.mode != "exec":
+            return []
+
+        try:
+            bridges = self.ovs.bridges()
+        except RuntimeError:
+            return []
+
+        return self._complete_prefix(text, bridges)
+
+    def complete_show(self, text, line, begidx, endidx):
+        parts = line[:begidx].strip().split()
+
+        if parts == ["show", "bridge"]:
+            try:
+                bridges = self.ovs.bridges()
+            except RuntimeError:
+                return []
+
+            return self._complete_prefix(text, bridges)
+
+        if parts == ["show", "mac", "address-table"] and self.bridge:
+            try:
+                entries = self.ovs.mac_table(self.bridge)
+            except RuntimeError:
+                return []
+
+            return sorted({
+                item["mac"]
+                for item in entries
+                if item["mac"].startswith(text.lower())
+            })
+
+        commands = [
+            "version",
+            "bridge",
+            "bridges",
+            "interfaces",
+            "interfaces status",
+            "interfaces description",
+            "vlan",
+            "vlan brief",
+            "vlans",
+            "vlans brief",
+            "mac",
+            "mac address-table",
+            "running-config",
+        ]
+
+        prefix = line[:begidx].strip()
+
+        if prefix == "show":
+            words = []
+        elif prefix.startswith("show "):
+            words = prefix[5:].split()
+        else:
+            return []
+
+        matches = set()
+
+        for command in commands:
+            command_words = command.split()
+
+            if command_words[:len(words)] != words:
+                continue
+
+            if len(command_words) <= len(words):
+                continue
+
+            next_word = command_words[len(words)]
+
+            if next_word.startswith(text):
+                matches.add(next_word)
+
+        return sorted(matches)
 
     def do_bridge(self, arg):
         """Select an OVS bridge."""

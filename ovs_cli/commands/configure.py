@@ -41,3 +41,14 @@ class ConfigureCommands:
 
         else:
             return True
+
+    def complete_configure(self, text, line, begidx, endidx):
+        if self.mode != "exec":
+            return []
+
+        parts = line[:begidx].strip().split()
+
+        if parts != ["configure"]:
+            return []
+
+        return self._complete_prefix(text, ["terminal"])
