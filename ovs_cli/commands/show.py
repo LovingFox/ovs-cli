@@ -23,6 +23,14 @@ class ShowCommands:
                 self.show_bridge(args[1])
                 return
 
+            if args[0] == "vlan":
+                if len(args) != 2:
+                    print("Usage: show vlan <id>")
+                    return
+
+                self.show_vlan(args[1])
+                return
+
             if args[:2] == ["mac", "address-table"]:
                 filter_args = args[2:]
 
@@ -59,10 +67,7 @@ class ShowCommands:
                 "interfaces": self.show_interfaces,
                 "interfaces status": self.show_interfaces,
                 "interfaces description": self.show_descriptions,
-                "vlan": self.show_vlans,
                 "vlans": self.show_vlans,
-                "vlan brief": self.show_vlans,
-                "vlans brief": self.show_vlans,
                 "mac address-table": self.show_mac_table,
                 "running-config": self.show_running_config,
             }
@@ -215,19 +220,14 @@ class ShowCommands:
 
         print()
 
-    def show_vlans(self):
-        if not self._require_bridge():
-            return
-
+    def _vlan_members(self):
         interfaces = self.ovs.interfaces(self.bridge)
         vlans = {}
 
         for item in interfaces:
             if item["tag"] != "-":
-                vlan = item["tag"]
-
-                vlans.setdefault(vlan, []).append(
-                    (item["name"], item["type"])
+                vlans.setdefault(item["tag"], []).append(
+                    (item, "access")
                 )
 
             if item["trunks"] != "-":
@@ -236,8 +236,16 @@ class ShowCommands:
 
                     if vlan:
                         vlans.setdefault(vlan, []).append(
-                            (item["name"], item["type"])
+                            (item, "trunk")
                         )
+
+        return vlans
+
+    def show_vlans(self):
+        if not self._require_bridge():
+            return
+
+        vlans = self._vlan_members()
 
         print()
         print(f"{'VLAN':<10}{'Name':<16}{'Ports'}")
@@ -245,11 +253,49 @@ class ShowCommands:
 
         for vlan in sorted(vlans, key=lambda x: int(x)):
             ports = ", ".join(
-                f"{name} ({kind})" if kind == "internal" else name
-                for name, kind in vlans[vlan]
+                f"{item['name']} ({item['type']})"
+                if item["type"] == "internal"
+                else item["name"]
+                for item, mode in vlans[vlan]
             )
 
             print(f"{vlan:<10}{'VLAN' + vlan:<16}{ports}")
+
+        print()
+
+    def show_vlan(self, vlan_id):
+        if not self._require_bridge():
+            return
+
+        if not vlan_id.isdigit() or not 1 <= int(vlan_id) <= 4094:
+            print(f"% Invalid VLAN ID: {vlan_id}")
+            return
+
+        vlan_id = str(int(vlan_id))
+        vlans = self._vlan_members()
+
+        if vlan_id not in vlans:
+            print(f"% VLAN {vlan_id} does not exist.")
+            return
+
+        print()
+        print(f"VLAN: {vlan_id}")
+        print(f"Name: VLAN{vlan_id}")
+
+        print()
+        print(
+            f"{'Port':<24}"
+            f"{'Type':<14}"
+            f"{'Mode'}"
+        )
+        print("-" * 60)
+
+        for item, mode in vlans[vlan_id]:
+            print(
+                f"{item['name']:<24}"
+                f"{item['type']:<14}"
+                f"{mode}"
+            )
 
         print()
 

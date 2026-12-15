@@ -94,6 +94,30 @@ class OVSCLI(
 
             return self._complete_prefix(text, bridges)
 
+        if parts == ["show", "vlan"] and self.bridge:
+            try:
+                interfaces = self.ovs.interfaces(self.bridge)
+            except RuntimeError:
+                return []
+
+            vlans = set()
+
+            for item in interfaces:
+                if item["tag"] != "-":
+                    vlans.add(item["tag"])
+
+                if item["trunks"] != "-":
+                    vlans.update(
+                        vlan.strip()
+                        for vlan in item["trunks"].split(",")
+                        if vlan.strip()
+                    )
+
+            return self._complete_prefix(
+                text,
+                sorted(vlans, key=int),
+            )
+
         if (
             parts[:3] == ["show", "mac", "address-table"]
             and self.bridge
@@ -157,9 +181,7 @@ class OVSCLI(
             "interfaces status",
             "interfaces description",
             "vlan",
-            "vlan brief",
             "vlans",
-            "vlans brief",
             "mac",
             "mac address-table",
             "running-config",
