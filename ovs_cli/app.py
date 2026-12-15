@@ -94,17 +94,60 @@ class OVSCLI(
 
             return self._complete_prefix(text, bridges)
 
-        if parts == ["show", "mac", "address-table"] and self.bridge:
-            try:
-                entries = self.ovs.mac_table(self.bridge)
-            except RuntimeError:
-                return []
+        if (
+            parts[:3] == ["show", "mac", "address-table"]
+            and self.bridge
+        ):
+            filter_args = parts[3:]
 
-            return sorted({
-                item["mac"]
-                for item in entries
-                if item["mac"].startswith(text.lower())
-            })
+            used_filters = set()
+
+            for key, value in zip(
+                filter_args[::2],
+                filter_args[1::2],
+            ):
+                used_filters.add(key)
+
+            # A filter key was entered, now complete its value.
+            if len(filter_args) % 2:
+                key = filter_args[-1]
+
+                try:
+                    entries = self.ovs.mac_table(self.bridge)
+                except RuntimeError:
+                    return []
+
+                if key == "vlan":
+                    candidates = {
+                        str(item["vlan"])
+                        for item in entries
+                    }
+                elif key == "port":
+                    candidates = {
+                        item["port"]
+                        for item in entries
+                    }
+                elif key == "address":
+                    candidates = {
+                        item["mac"]
+                        for item in entries
+                    }
+                else:
+                    return []
+
+                return self._complete_prefix(
+                    text.lower(),
+                    sorted(candidates),
+                )
+
+            # Otherwise, complete an available filter key.
+            available = [
+                key
+                for key in ("vlan", "port", "address")
+                if key not in used_filters
+            ]
+
+            return self._complete_prefix(text, available)
 
         commands = [
             "version",

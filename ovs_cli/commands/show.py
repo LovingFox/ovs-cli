@@ -23,8 +23,34 @@ class ShowCommands:
                 self.show_bridge(args[1])
                 return
 
-            if len(args) == 3 and args[:2] == ["mac", "address-table"]:
-                self.show_mac_table(args[2])
+            if args[:2] == ["mac", "address-table"]:
+                filter_args = args[2:]
+
+                if len(filter_args) % 2:
+                    print(
+                        "Usage: show mac address-table "
+                        "[vlan <id>] [port <name>] "
+                        "[address <address>]"
+                    )
+                    return
+
+                filters = {}
+
+                for key, value in zip(
+                    filter_args[::2],
+                    filter_args[1::2],
+                ):
+                    if key not in ("vlan", "port", "address"):
+                        print(f"% Unknown filter: {key}")
+                        return
+
+                    if key in filters:
+                        print(f"% Duplicate filter: {key}")
+                        return
+
+                    filters[key] = value
+
+                self.show_mac_table(**filters)
                 return
 
             commands = {
@@ -227,21 +253,33 @@ class ShowCommands:
 
         print()
 
-    def show_mac_table(self, mac=None):
+    def show_mac_table(self, vlan=None, port=None, address=None):
         if not self._require_bridge():
             return
 
         entries = self.ovs.mac_table(self.bridge)
 
-        if mac:
+        if vlan is not None:
             entries = [
                 item for item in entries
-                if item["mac"] == mac.lower()
+                if str(item["vlan"]) == vlan
             ]
 
-            if not entries:
-                print(f"% MAC address {mac} not found.")
-                return
+        if port is not None:
+            entries = [
+                item for item in entries
+                if item["port"] == port
+            ]
+
+        if address is not None:
+            entries = [
+                item for item in entries
+                if item["mac"] == address.lower()
+            ]
+
+        if not entries:
+            print("% No matching MAC address entries found.")
+            return
 
         print()
         print(
